@@ -1,0 +1,27 @@
+{
+  "name": "아마존 재팬 포터",
+  "short_name": "아마존 포터",
+  "description": "아마존 재팬 요시다 포터(吉田カバン PORTER) 가방 가격·쿠폰·포인트·프라임 정보를 매일 13시에 자동 갱신해 보여주는 앱",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f4f6",
+  "theme_color": "#111827",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

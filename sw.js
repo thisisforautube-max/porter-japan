@@ -1,0 +1,93 @@
+/* 아마존 재팬 포터 PWA Service Worker
+ * - data.json : network-first (최신 데이터 우선, 오프라인일 때 캐시)
+ * - 페이지 이동(navigation) : network-first → 실패 시 캐시된 index.html
+ * - 정적 파일(index·manifest·icon·thumbs 로컬 이미지) : cache-first
+ * - 외부 요청(환율 API 등)은 브라우저에 그대로 맡김
+ */
+var CACHE_NAME = 'porter-pwa-v1';
+var APP_SHELL = [
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './data.json'
+];
+
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(function (cache) {
+      return cache.addAll(APP_SHELL);
+    }).then(function () {
+      return self.skipWaiting();
+    })
+  );
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return k !== CACHE_NAME; })
+        .map(function (k) { return caches.delete(k); }));
+    }).then(function () {
+      return self.clients.claim();
+    })
+  );
+});
+
+function stripQuery(url) {
+  var u = new URL(url);
+  u.search = '';
+  u.hash = '';
+  return u.href;
+}
+
+function networkFirst(request, cacheKey) {
+  var key = cacheKey || stripQuery(request.url);
+  return fetch(request, { cache: 'no-store' }).then(function (response) {
+    if (response && response.ok) {
+      var copy = response.clone();
+      caches.open(CACHE_NAME).then(function (cache) { cache.put(key, copy); });
+    }
+    return response;
+  }).catch(function () {
+    return caches.match(key).then(function (cached) {
+      return cached || caches.match('./index.html');
+    });
+  });
+}
+
+function cacheFirst(request) {
+  return caches.match(request).then(function (cached) {
+    if (cached) return cached;
+    return fetch(request).then(function (response) {
+      if (response && response.ok && response.type === 'basic') {
+        var copy = response.clone();
+        caches.open(CACHE_NAME).then(function (cache) { cache.put(request, copy); });
+      }
+      return response;
+    });
+  });
+}
+
+self.addEventListener('fetch', function (event) {
+  var request = event.request;
+  if (request.method !== 'GET') return;
+
+  var url;
+  try { url = new URL(request.url); } catch (e) { return; }
+  if (url.origin !== self.location.origin) return; // 외부(환율 API·CDN)는 브라우저에 그대로 맡김
+
+  var isData = /\/data\.json$/.test(url.pathname) || url.pathname === '/data.json';
+  if (isData) {
+    event.respondWith(networkFirst(request));
+    return;
+  }
+
+  if (request.mode === 'navigate') {
+    event.respondWith(networkFirst(request, new URL('./index.html', self.location.href).href));
+    return;
+  }
+
+  event.respondWith(cacheFirst(request));
+});
