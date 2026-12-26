@@ -782,6 +782,35 @@ def build_record(
     }
 
 
+def apply_sale_tracking(
+    products: List[Dict[str, Any]], old_data: Optional[Dict[str, Any]], stamp: str
+) -> None:
+    """상품별 최초 발견(first_seen)·최근 할인 진입(last_drop_at) 시각을 data.json에 영구 보존.
+
+    직전 data.json의 같은 ASIN과 비교해 가격이 내려갔거나 쿠폰·세일 표기가 새로 붙으면
+    그 시각을 last_drop_at으로 갱신한다. 저장 형식: KST "YYYY-MM-DD HH:MM".
+    """
+    old_map: Dict[str, Dict[str, Any]] = {}
+    for p in (old_data or {}).get("products") or []:
+        if isinstance(p, dict) and p.get("asin"):
+            old_map[str(p["asin"])] = p
+    for p in products:
+        op = old_map.get(str(p.get("asin"))) or {}
+        fs = str(op.get("first_seen") or stamp)
+        ld = str(op.get("last_drop_at") or "")
+        try:
+            oldp = int(op.get("price")) if op.get("price") is not None else None
+        except (TypeError, ValueError):
+            oldp = None
+        if oldp is not None and int(p.get("price") or 0) < oldp:
+            ld = stamp
+        if (p.get("coupon") and not op.get("coupon")) or (p.get("sale") and not op.get("sale")):
+            ld = stamp
+        p["first_seen"] = fs
+        p["last_drop_at"] = ld
+        p["sale_date"] = ld or fs
+
+
 def snapshot_item(p: Dict[str, Any]) -> Dict[str, Any]:
     keys = (
         "asin",
@@ -797,6 +826,9 @@ def snapshot_item(p: Dict[str, Any]) -> Dict[str, Any]:
         "rating",
         "has_detail",
         "image",
+        "first_seen",
+        "last_drop_at",
+        "sale_date",
     )
     return {k: p.get(k) for k in keys}
 
@@ -855,6 +887,7 @@ def compute_counts(products: List[Dict[str, Any]], specials: Dict[str, List[Dict
         "min_price": min(prices) if prices else 0,
         "max_price": max(prices) if prices else 0,
         "median_price": int(statistics.median(prices)) if prices else 0,
+        "saleDateKnown": sum(1 for p in products if p.get("sale_date")),
     }
 
 
@@ -1024,6 +1057,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         rec = build_record(asin, card, prev_items.get(asin), details.get(asin), rate, now_iso)
         if rec:
             products.append(rec)
+    apply_sale_tracking(products, old_data, now.strftime("%Y-%m-%d %H:%M"))
     products.sort(key=lambda p: (p["price"], p["asin"]))
 
     specials: Dict[str, List[Dict[str, Any]]] = {"new": [], "drops": [], "rises": [], "coupons": [], "gone": []}

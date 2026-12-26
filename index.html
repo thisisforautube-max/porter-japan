@@ -309,7 +309,7 @@ h1{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0;white-space:now
       <button class="toggle-btn" id="couponOnlyBtn" type="button" aria-pressed="false">쿠폰·세일만</button>
     </div>
     <div class="sort-row">
-      <button class="sort-toggle" id="sortBtn" type="button" aria-label="정렬 변경">가격 낮은순 ↕</button>
+      <button class="sort-toggle" id="sortBtn" type="button" aria-label="정렬 변경">최근 할인순 ↕</button>
       <span class="count-pill" id="countPill">0개 표시 중</span>
       <span class="rate-pill" id="ratePill" title="환율">1¥ = –원</span>
     </div>
@@ -331,20 +331,20 @@ h1{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0;white-space:now
 (function () {
   'use strict';
 
-  var SORT_KEY = 'porter_sort_v1';
+  var SORT_KEY = 'porter_sort_v2';
   var LIVE_RATE_KEY = 'porter_live_rate_v1';
   var RATE_TTL_MS = 3 * 60 * 60 * 1000; // 3시간
   var SORTS = [
+    { key: 'recent', label: '최근 할인순' },
     { key: 'low', label: '가격 낮은순' },
-    { key: 'high', label: '가격 높은순' },
-    { key: 'recent', label: '최신 변동순' }
+    { key: 'high', label: '가격 높은순' }
   ];
 
   function loadSort() {
     try {
       var v = sessionStorage.getItem(SORT_KEY);
-      return (v === 'high' || v === 'recent') ? v : 'low';
-    } catch (e) { return 'low'; }
+      return (v === 'high' || v === 'low' || v === 'recent') ? v : 'recent';
+    } catch (e) { return 'recent'; }
   }
   function saveSort() {
     try { sessionStorage.setItem(SORT_KEY, state.sort); } catch (e) {}
@@ -355,7 +355,7 @@ h1{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0;white-space:now
     prime: 'all',        // all | prime | unknown
     q: '',
     couponOnly: false,
-    sort: loadSort(),    // low | high | recent (기본 low)
+    sort: loadSort(),    // recent | low | high (기본 recent)
     rate: 0,
     rateLive: false,
     rateSource: '',
@@ -518,7 +518,7 @@ h1{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0;white-space:now
   // ------------------------------------------------------------------ sorting
   function sortLabel() {
     for (var i = 0; i < SORTS.length; i++) if (SORTS[i].key === state.sort) return SORTS[i].label;
-    return '가격 낮은순';
+    return '최근 할인순';
   }
   function changeTs(p) {
     if (p.changed_at) {
@@ -532,8 +532,9 @@ h1{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0;white-space:now
   function cmp(a, b) {
     var mode = state.sort;
     if (mode === 'recent') {
-      var ca = changeTs(a), cb = changeTs(b);
-      if (cb !== ca) return cb - ca;
+      var sa = a.sale_date || '', sb = b.sale_date || '';
+      if (!sa !== !sb) return sa ? -1 : 1;
+      if (sa !== sb) return sa < sb ? 1 : -1;
       if (a.price !== b.price) return a.price - b.price;
       return String(a.asin).localeCompare(String(b.asin));
     }
@@ -815,10 +816,10 @@ h1{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0;white-space:now
     state.prime = 'all';
     state.q = '';
     state.couponOnly = false;
-    state.sort = 'low';
+    state.sort = 'recent';
     try {
       sessionStorage.removeItem(SORT_KEY);
-      sessionStorage.setItem(SORT_KEY, 'low');
+      sessionStorage.setItem(SORT_KEY, 'recent');
     } catch (e) {}
     el.search.value = '';
     if (state.data) render();
