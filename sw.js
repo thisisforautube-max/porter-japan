@@ -1,10 +1,10 @@
-/* 아마존 재팬 포터 PWA Service Worker (v2: 기본 정렬 최근 할인순)
+/* 아마존 재팬 포터 PWA Service Worker (v3: 특이사항 상단 '추가됨' 시각 한 줄 · 기본 정렬 최근 할인순)
  * - data.json : network-first (최신 데이터 우선, 오프라인일 때 캐시)
  * - 페이지 이동(navigation) : network-first → 실패 시 캐시된 index.html
  * - 정적 파일(index·manifest·icon·thumbs 로컬 이미지) : cache-first
  * - 외부 요청(환율 API 등)은 브라우저에 그대로 맡김
  */
-var CACHE_NAME = 'porter-pwa-v2';
+var CACHE_NAME = 'porter-pwa-v3';
 var APP_SHELL = [
   './',
   './index.html',
