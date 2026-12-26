@@ -783,7 +783,10 @@ def build_record(
 
 
 def apply_sale_tracking(
-    products: List[Dict[str, Any]], old_data: Optional[Dict[str, Any]], stamp: str
+    products: List[Dict[str, Any]],
+    old_data: Optional[Dict[str, Any]],
+    stamp: str,
+    allow_drop: bool = True,
 ) -> None:
     """상품별 최초 발견(first_seen)·최근 할인 진입(last_drop_at) 시각을 data.json에 영구 보존.
 
@@ -802,10 +805,11 @@ def apply_sale_tracking(
             oldp = int(op.get("price")) if op.get("price") is not None else None
         except (TypeError, ValueError):
             oldp = None
-        if oldp is not None and int(p.get("price") or 0) < oldp:
-            ld = stamp
-        if (p.get("coupon") and not op.get("coupon")) or (p.get("sale") and not op.get("sale")):
-            ld = stamp
+        if allow_drop:
+            if oldp is not None and int(p.get("price") or 0) < oldp:
+                ld = stamp
+            if (p.get("coupon") and not op.get("coupon")) or (p.get("sale") and not op.get("sale")):
+                ld = stamp
         p["first_seen"] = fs
         p["last_drop_at"] = ld
         p["sale_date"] = ld or fs
@@ -1057,7 +1061,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         rec = build_record(asin, card, prev_items.get(asin), details.get(asin), rate, now_iso)
         if rec:
             products.append(rec)
-    apply_sale_tracking(products, old_data, now.strftime("%Y-%m-%d %H:%M"))
+    partial = bool(search_blocked or detail_blocked)
+    # 부분 수집(차단 폴백)은 이전 스냅샷 가격을 되살리므로 가격 변동(인하)으로 기록하지 않는다.
+    apply_sale_tracking(products, old_data, now.strftime("%Y-%m-%d %H:%M"), allow_drop=not partial)
     products.sort(key=lambda p: (p["price"], p["asin"]))
 
     specials: Dict[str, List[Dict[str, Any]]] = {"new": [], "drops": [], "rises": [], "coupons": [], "gone": []}
@@ -1084,7 +1090,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     specials["gone"].sort(key=lambda p: (p["price"], p["asin"]))
 
     counts = compute_counts(products, specials)
-    partial = bool(search_blocked or detail_blocked)
 
     data = {
         "schema": 1,
